@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="pt-br">
 
 <head>
     <meta charset="utf-8">
@@ -21,78 +21,93 @@
             background: #000;
         }
 
+        #som,
         #msg {
             position: fixed;
-            left: 0;
-            top: 0;
-            right: 0;
-            bottom: 0;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+
+        #som {
+            left: 50%;
+            bottom: 8%;
+            transform: translateX(-50%);
+            padding: 16px 28px;
+            border: 0;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, .8);
+            font-size: 28px;
+        }
+
+        #msg {
+            inset: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #fff;
-            font: 16px Arial;
             padding: 20px;
-            text-align: center;
-            background: #000;
+            font-size: 22px;
+        }
+
+        [hidden] {
+            display: none !important;
         }
     </style>
 </head>
 
 <body>
-    <div id="msg" style="display:none;"></div>
-    <video id="v" controls autoplay muted playsinline preload="auto"></video>
+    <!--
+        Uso: player.html#v=videos/arquivo.webm   (opcional: &vol=0.5, de 0 a 1)
+        O video vem depois do # de proposito: trocar so essa parte nao recarrega a pagina,
+        e assim o clique que liberou o som continua valendo para os proximos videos.
+    -->
+    <video id="v" playsinline preload="auto" hidden></video>
+    <button id="som" type="button" hidden>🔊 Clique para ligar o som</button>
+    <div id="msg" hidden></div>
 
     <script>
         (function () {
             var v = document.getElementById('v');
+            var som = document.getElementById('som');
             var msg = document.getElementById('msg');
 
-            function getQueryParam(name) {
-                // parser simples ES5
-                var q = window.location.search.substring(1); // sem '?'
-                if (!q) return null;
-                var parts = q.split('&');
-                for (var i = 0; i < parts.length; i++) {
-                    var kv = parts[i].split('=');
-                    if (decodeURIComponent(kv[0] || '') === name) {
-                        return decodeURIComponent(kv[1] || '');
-                    }
-                }
-                return null;
-            }
+            function abrir() {
+                var params = new URLSearchParams(location.hash.slice(1) || location.search);
+                var src = params.get('v');
+                var vol = parseFloat(params.get('vol'));
 
-            var src = getQueryParam('v');
+                som.hidden = msg.hidden = true;
+                v.hidden = !src;
+                if (!src) { v.pause(); v.removeAttribute('src'); v.load(); return; }
 
-            // fallback se não passar parâmetro
-            if (!src) src = 'videos/001.mp4';
-
-            // tenta carregar
-            v.src = src;
-
-            // tenta tocar (muted ajuda a permitir autoplay)
-            try { v.play(); } catch (e) { }
-
-            // 1 clique destrava áudio (se permitido)
-            function unlock() {
+                v.volume = vol >= 0 && vol <= 1 ? vol : 0.5;
                 v.muted = false;
-                try { v.play(); } catch (e) { }
-                window.removeEventListener('mousedown', unlock);
-                window.removeEventListener('touchstart', unlock);
-                window.removeEventListener('keydown', unlock);
-            }
-            window.addEventListener('mousedown', unlock);
-            window.addEventListener('touchstart', unlock);
-            window.addEventListener('keydown', unlock);
+                v.src = src;
 
-            // se der erro ao carregar o vídeo
+                // Sem um clique na pagina o navegador bloqueia som: comeca mudo e pede o clique.
+                v.play().catch(function (e) {
+                    if (e.name !== 'NotAllowedError') return;
+                    v.muted = true;
+                    som.hidden = false;
+                    v.play().catch(function () { });
+                });
+            }
+
             v.addEventListener('error', function () {
-                msg.style.display = 'flex';
-                msg.innerHTML = 'Não consegui carregar o vídeo.<br><br>' +
-                    'URL: ' + src + '<br><br>' +
-                    'Teste abrir diretamente: <br>' +
-                    '<b>' + (location.origin + '/' + src) + '</b>';
+                if (!v.getAttribute('src')) return;
+                msg.textContent = 'Nao consegui carregar o video: ' + v.getAttribute('src');
+                msg.hidden = false;
+                som.hidden = true;
             });
+
+            document.addEventListener('click', function () {
+                som.hidden = true;
+                v.muted = false;
+                if (v.paused && !v.ended && v.getAttribute('src')) v.play().catch(function () { });
+            });
+
+            window.addEventListener('hashchange', abrir);
+            abrir();
         })();
     </script>
 </body>
